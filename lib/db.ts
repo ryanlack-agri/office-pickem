@@ -18,7 +18,13 @@ if (!connectionString && process.env.NODE_ENV !== "production") {
 }
 
 // The neon() factory does not connect until a query runs, so a placeholder is safe at import time.
-export const sql = neon(connectionString || "postgres://placeholder:placeholder@localhost/placeholder");
+// fetchOptions no-store: the HTTP driver issues each query through fetch, and Next.js
+// otherwise caches those results in its Data Cache, which froze the leaderboard on stale
+// rows (standings and the roster count not updating) even though the routes are dynamic.
+// Reading live every time is what an office pool wants anyway.
+export const sql = neon(connectionString || "postgres://placeholder:placeholder@localhost/placeholder", {
+  fetchOptions: { cache: "no-store" },
+});
 
 export const SEASON = Number(process.env.SEASON_YEAR || 2026);
 
