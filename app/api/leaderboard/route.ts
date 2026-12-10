@@ -24,12 +24,23 @@ export async function GET(req: Request) {
 
     // Every registered player, every week. No week filter on the roster.
     const roster = (await sql`SELECT id, name, paid FROM players ORDER BY name`) as any[];
-    const picks = (await sql`
-      SELECT player_id, game_id, week, pick_abbr FROM picks WHERE season = ${season}
-    `) as any[];
-    const seasonGames = (await sql`
-      SELECT id, week, completed, winner_abbr FROM games WHERE season = ${season}
-    `) as any[];
+    // Read per week instead of in one season-wide query. The single
+    // `WHERE season = ...` read was returning a partial set on the production
+    // compute (weeks past ~9 silently dropped), which zeroed out later weeks
+    // in the standings. Per-week reads are consistent (they are what powers
+    // /api/games and /api/picks), so we aggregate them here.
+    const picks: any[] = [];
+    const seasonGames: any[] = [];
+    for (let w = 1; w <= 18; w++) {
+      const gw = (await sql`
+        SELECT id, week, completed, winner_abbr FROM games WHERE season = ${season} AND week = ${w}
+      `) as any[];
+      for (const g of gw) seasonGames.push(g);
+      const pw = (await sql`
+        SELECT player_id, game_id, week, pick_abbr FROM picks WHERE season = ${season} AND week = ${w}
+      `) as any[];
+      for (const p of pw) picks.push(p);
+    }
 
     const gameById = new Map<string, any>();
     for (const g of seasonGames) gameById.set(g.id, g);
