@@ -57,6 +57,26 @@ export async function POST(req: Request) {
     } else if (action === "delete") {
       const playerId = Number(body?.playerId);
       await sql`DELETE FROM players WHERE id = ${playerId}`;
+    } else if (action === "merge") {
+      // Combine duplicate accounts into one. For each duplicate, move its picks to
+      // the keeper for any game the keeper doesn't already have (one pick per game),
+      // drop the rest, then remove the duplicate player row.
+      const keeperId = Number(body?.keeperId);
+      const dupeIds = (Array.isArray(body?.dupeIds) ? body.dupeIds : [])
+        .map(Number)
+        .filter((n) => n && n !== keeperId);
+      if (!keeperId || dupeIds.length === 0) {
+        return Response.json({ error: "merge needs keeperId and dupeIds." }, { status: 400 });
+      }
+      for (const d of dupeIds) {
+        await sql`
+          UPDATE picks SET player_id = ${keeperId}
+          WHERE player_id = ${d}
+            AND game_id NOT IN (SELECT game_id FROM picks WHERE player_id = ${keeperId})
+        `;
+        await sql`DELETE FROM picks WHERE player_id = ${d}`;
+        await sql`DELETE FROM players WHERE id = ${d}`;
+      }
     } else if (action === "resetPin") {
       const playerId = Number(body?.playerId);
       const pin = body?.pin;
