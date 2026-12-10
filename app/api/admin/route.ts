@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       const keeperId = Number(body?.keeperId);
       const dupeIds = (Array.isArray(body?.dupeIds) ? body.dupeIds : [])
         .map(Number)
-        .filter((n) => n && n !== keeperId);
+        .filter((n: number) => n && n !== keeperId);
       if (!keeperId || dupeIds.length === 0) {
         return Response.json({ error: "merge needs keeperId and dupeIds." }, { status: 400 });
       }
